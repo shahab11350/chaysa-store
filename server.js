@@ -4,6 +4,7 @@ const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 const { createHealthResearchQueue } = require("./health-research-queue");
+const { readOpeningEvent, activateOpeningEvent } = require("./opening-event-store");
 
 const app = express();
 const ROOT = __dirname;
@@ -92,6 +93,36 @@ function requireAdmin(req, res, next) {
   if (origin && origin !== req.protocol + "://" + req.get("host")) return json(res, 403, { error: "درخواست نامعتبر است." });
   next();
 }
+
+const OPENING_EVENT_FILE = path.join(DATA, "opening-event.json");
+function openingEventResponse(res) {
+  try {
+    const event = readOpeningEvent(OPENING_EVENT_FILE);
+    return json(res, 200, { opened: Boolean(event), openedAt: event ? event.openedAt : null });
+  } catch (error) {
+    console.error("CHAYSA opening event state could not be read:", error.message);
+    return json(res, 500, { error: "وضعیت افتتاح قابل خواندن نیست." });
+  }
+}
+app.get("/api/opening/status", (_req, res) => openingEventResponse(res));
+app.get("/api/admin/opening/status", requireAdmin, (_req, res) => openingEventResponse(res));
+app.post("/api/admin/opening/activate", requireAdmin, (_req, res) => {
+  if (limited("opening-activate:" + (req.ip || "unknown"), 3, 60 * 1000)) {
+    return json(res, 429, { error: "تعداد درخواست‌ها زیاد است؛ کمی بعد دوباره تلاش کنید." });
+  }
+  try {
+    const result = activateOpeningEvent(OPENING_EVENT_FILE);
+    return json(res, 200, {
+      ok: true,
+      opened: true,
+      alreadyOpened: !result.activated,
+      openedAt: result.event.openedAt
+    });
+  } catch (error) {
+    console.error("CHAYSA opening activation failed:", error.message);
+    return json(res, 500, { error: "ثبت افتتاح انجام نشد." });
+  }
+});
 const bostaniSecret = process.env.BOSTANI_ACCESS_PASSWORD || "";
 function signBostani(value) { return crypto.createHmac("sha256", bostaniSecret).update(value).digest("hex"); }
 function isBostani(req) {
