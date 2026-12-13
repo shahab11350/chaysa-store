@@ -246,6 +246,11 @@ footer#contact .chaysa-credit{margin:14px 0 0;color:#d9c89d;font-size:11px;lette
       if (timer !== null) clearInterval(timer);
     }
   }
+  document.addEventListener("chaysa:opening", () => {
+    if (timer !== null) clearInterval(timer);
+    Object.values(fields).forEach(field => { if (field) field.textContent = digits(0); });
+    if (status) status.textContent = "با دعای خیر مادربزرگ، چایسا افتتاح شد.";
+  });
   update();
   if (end > Date.now()) timer = setInterval(update,1000);
   document.addEventListener("visibilitychange",()=>{if(!document.hidden)update();});
@@ -607,7 +612,13 @@ document.addEventListener("click", function(event) {
   function showOpening(data) {
     if (activated) return;
     activated = true;
-    if (countdown) countdown.hidden = true;
+    if (countdown) {
+      document.dispatchEvent(new Event("chaysa:opening"));
+      const label = countdown.querySelector(".clc-label");
+      const caption = countdown.querySelector(".clc-caption");
+      if (label) label.textContent = "شمارش معکوس به پایان رسید";
+      if (caption) caption.textContent = "چایسا افتتاح شد!";
+    }
     banner.hidden = false;
     if (polling !== null) window.clearInterval(polling);
     polling = null;
