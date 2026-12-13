@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>کنترل مراسم افتتاح | چایسا</title>
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100vh;display:grid;place-items:center;padding:20px;background:radial-gradient(circle at 50% 0,#49302a,#171114 70%);font-family:Tahoma,sans-serif;color:#f7ecd5}
+    main{width:min(100%,520px);padding:30px 24px;border:1px solid #b99655;border-radius:24px;background:#21191b;box-shadow:0 20px 60px #0008;text-align:center}
+    .brand{color:#e5c783;font-weight:bold;letter-spacing:3px;direction:ltr}
+    h1{font-size:clamp(23px,6vw,32px);line-height:1.8;margin:14px 0 4px}
+    p{font-size:14px;line-height:2;color:#d9cdb7}
+    form{display:grid;gap:12px;margin-top:22px;text-align:right}
+    label{font-size:13px;color:#e5c783}
+    input{width:100%;padding:14px;border:1px solid #7d6948;border-radius:12px;background:#130f10;color:#fff;font:16px Tahoma}
+    button{width:100%;min-height:62px;padding:14px;border:1px solid #f1d89c;border-radius:14px;background:linear-gradient(135deg,#d9b66b,#9d7737);color:#241914;font:bold 19px Tahoma;cursor:pointer}
+    button:disabled{opacity:.55;cursor:wait}
+    #loginPanel,#controlPanel{margin-top:22px}
+    [hidden]{display:none!important}
+    #message{min-height:28px;margin-top:16px;color:#f2d89d;font-size:13px}
+    .warning{padding:12px;border:1px solid #735b3c;border-radius:12px;background:#ffffff08}
+  </style>
+</head>
+<body>
+  <main>
+    <div class="brand">CHAYSA</div>
+    <h1>مراسم افتتاح چایسا</h1>
+    <p>این صفحه برای لحظه‌ای است که مادربزرگ، با لمس یک دکمه، افتتاح چایسا را برای همه بازدیدکنندگان آغاز می‌کند.</p>
+
+    <section id="loginPanel" hidden>
+      <p>مدیر باید پیش از سپردن دستگاه به مادربزرگ، یک‌بار وارد شود.</p>
+      <form id="loginForm">
+        <label for="password">رمز مدیریت</label>
+        <input id="password" type="password" autocomplete="current-password" required>
+        <button type="submit">ورود و آماده‌سازی مراسم</button>
+      </form>
+    </section>
+
+    <section id="controlPanel" hidden>
+      <p class="warning">با لمس دکمه، افتتاح برای تمام بازدیدکنندگان فعال می‌شود. این عملیات یک‌بار انجام می‌شود و قابل برگشت نیست.</p>
+      <button id="launchButton" type="button">آغاز افتتاح چایسا</button>
+    </section>
+
+    <p id="message" role="status" aria-live="polite"></p>
+  </main>
+
+  <script>
+    (function () {
+      "use strict";
+      const loginPanel = document.getElementById("loginPanel");
+      const controlPanel = document.getElementById("controlPanel");
+      const loginForm = document.getElementById("loginForm");
+      const password = document.getElementById("password");
+      const launchButton = document.getElementById("launchButton");
+      const message = document.getElementById("message");
+
+      async function request(url, options) {
+        const response = await fetch(url, Object.assign({
+          credentials: "same-origin",
+          cache: "no-store",
+          headers: { "Content-Type": "application/json" }
+        }, options || {}));
+        let data = {};
+        try { data = await response.json(); } catch (_) {}
+        return { response, data };
+      }
+
+      function showOpened(data) {
+        loginPanel.hidden = true;
+        controlPanel.hidden = false;
+        launchButton.disabled = true;
+        launchButton.textContent = "چایسا افتتاح شده است";
+        message.textContent = data.openedAt
+          ? "افتتاح قبلاً ثبت شده است. مراسم برای بازدیدکنندگان فعال است."
+          : "افتتاح چایسا ثبت شده است.";
+      }
+
+      async function checkSession() {
+        try {
+          const result = await request("/api/admin/opening/status");
+          if (result.response.ok) {
+            loginPanel.hidden = true;
+            controlPanel.hidden = false;
+            if (result.data.opened) showOpened(result.data);
+          } else {
+            loginPanel.hidden = false;
+            controlPanel.hidden = true;
+          }
+        } catch (_) {
+          message.textContent = "ارتباط با سایت برقرار نشد. اتصال اینترنت را بررسی کنید.";
+        }
+      }
+
+      loginForm.addEventListener("submit", async function (event) {
+        event.preventDefault();
+        const submit = loginForm.querySelector("button");
+        submit.disabled = true;
+        message.textContent = "در حال بررسی ورود...";
+        try {
+          const result = await request("/api/admin/login", {
+            method: "POST",
+            body: JSON.stringify({ password: password.value })
+          });
+          if (!result.response.ok) {
+            message.textContent = result.data.error || "ورود انجام نشد.";
+            return;
+          }
+          password.value = "";
+          await checkSession();
+          if (!controlPanel.hidden && !launchButton.disabled) {
+            message.textContent = "همه چیز آماده است. دستگاه را به مادربزرگ بدهید.";
+          }
+        } catch (_) {
+          message.textContent = "ارتباط با سایت برقرار نشد.";
+        } finally {
+          submit.disabled = false;
+        }
+      });
+
+      launchButton.addEventListener("click", async function () {
+        launchButton.disabled = true;
+        launchButton.textContent = "در حال آغاز مراسم...";
+        message.textContent = "در حال ثبت افتتاح برای همه بازدیدکنندگان...";
+        try {
+          const result = await request("/api/admin/opening/activate", {
+            method: "POST",
+            body: JSON.stringify({})
+          });
+          if (!result.response.ok) {
+            message.textContent = result.data.error || "ثبت افتتاح انجام نشد. دوباره وضعیت را بررسی کنید.";
+            launchButton.disabled = false;
+            launchButton.textContent = "آغاز افتتاح چایسا";
+            return;
+          }
+          showOpened(result.data);
+          message.textContent = result.data.alreadyOpened
+            ? "افتتاح قبلاً ثبت شده است."
+            : "افتتاح چایسا با موفقیت برای همه بازدیدکنندگان فعال شد.";
+        } catch (_) {
+          message.textContent = "ارتباط قطع شد. وضعیت افتتاح را دوباره بررسی کنید.";
+          launchButton.disabled = false;
+          launchButton.textContent = "بررسی و آغاز افتتاح";
+        }
+      });
+
+      checkSession();
+    })();
+  </script>
+</body>
+</html>
