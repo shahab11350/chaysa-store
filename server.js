@@ -106,7 +106,7 @@ function openingEventResponse(res) {
 }
 app.get("/api/opening/status", (_req, res) => openingEventResponse(res));
 app.get("/api/admin/opening/status", requireAdmin, (_req, res) => openingEventResponse(res));
-app.post("/api/admin/opening/activate", requireAdmin, (_req, res) => {
+app.post("/api/admin/opening/activate", requireAdmin, (req, res) => {
   if (limited("opening-activate:" + (req.ip || "unknown"), 3, 60 * 1000)) {
     return json(res, 429, { error: "تعداد درخواست‌ها زیاد است؛ کمی بعد دوباره تلاش کنید." });
   }
